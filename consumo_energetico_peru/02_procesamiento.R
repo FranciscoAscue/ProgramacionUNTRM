@@ -1,0 +1,5 @@
+normalizar <- function(x) stringi::stri_trans_general(x,'Latin-ASCII') |> str_to_upper() |> str_squish()
+datos <- datos |> mutate(across(c(departamento,provincia,distrito),normalizar), consumo=parse_double(consumo)) |> filter(is.finite(consumo), consumo>=0, departamento %in% c('PIURA','TUMBES'), !is.na(provincia), !is.na(distrito))
+stopifnot(nrow(datos)>0)
+consumo_distrital <- datos |> group_by(departamento,provincia,distrito) |> summarise(registros=n(), consumo_total=sum(consumo), consumo_promedio=mean(consumo), consumo_mediana=median(consumo), .groups='drop') |> mutate(consumo_mwh=consumo_total/1000)
+write_csv(consumo_distrital,'datos/consumo_distrital.csv')

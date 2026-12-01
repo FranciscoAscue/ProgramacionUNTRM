@@ -1,0 +1,5 @@
+library(patchwork)
+hist_leyenda <- mapa_consumo |> st_drop_geometry() |> filter(is.finite(consumo_promedio)) |> ggplot(aes(consumo_promedio))+geom_histogram(aes(fill=after_stat(x)),breaks=cortes,color='white')+scale_fill_stepsn(colours=paleta,breaks=cortes,limits=limites,guide='none')+scale_x_continuous(breaks=cortes)+labs(x='Consumo promedio (kWh)',y='Distritos')+theme_minimal(base_size=10)+theme(panel.grid=element_blank())
+guardar(hist_leyenda,'10_histograma_colores')
+mapa_final <- (mapa_base+theme(legend.position='none')) / hist_leyenda + plot_layout(heights=c(3,1))
+guardar(mapa_final,'11_mapa_histograma')

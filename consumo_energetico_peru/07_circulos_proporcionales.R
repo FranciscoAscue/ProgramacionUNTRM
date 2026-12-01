@@ -1,0 +1,5 @@
+puntos <- mapa_consumo |> filter(is.finite(consumo_mwh)) |> st_transform(32717) |> st_point_on_surface() |> st_transform(4326)
+p6 <- ggplot(norte)+geom_sf(fill='grey95',color='grey70',linewidth=.2)+geom_sf(data=puntos,aes(size=consumo_mwh),color='steelblue',alpha=.7)+scale_size_area(max_size=15)+theme_void()+labs(size='Total (MWh)')
+guardar(p6,'12_circulos')
+p7 <- ggplot(norte)+geom_sf(fill='grey95',color='grey70',linewidth=.2)+geom_sf(data=puntos,aes(size=consumo_mwh,fill=consumo_promedio),shape=21,color='white',alpha=.85)+scale_size_area(max_size=15)+scale_fill_gradientn(colours=paleta)+theme_void()+labs(size='Total (MWh)',fill='Promedio (kWh)')
+guardar(p7,'13_circulos_color')

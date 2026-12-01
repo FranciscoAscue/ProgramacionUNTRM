@@ -1,0 +1,5 @@
+Descargar un CSV mensual de ENOSA (Piura y Tumbes):
+https://www.datosabiertos.gob.pe/dataset/consumo-energ%C3%A9tico-de-clientes-enosa-distriluz-dlz
+Septiembre 2026:
+https://www.datosabiertos.gob.pe/dataset/consumo-energ%C3%A9tico-de-clientes-enosa-distriluz-dlz/resource/0690bd60-762c-43d7-a266
+Guardar como consumo_enosa.csv. El portal devuelve HTTP 403 al intentar acceder al recurso desde este entorno; no se incluyen datos reales ni simulados.
