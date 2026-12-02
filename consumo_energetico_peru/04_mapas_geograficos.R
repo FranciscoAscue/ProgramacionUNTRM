@@ -1,17 +1,23 @@
 
 # 01. Librerías ----
 
-# install.packages("tidyverse")
+# install.packages(c(
+#   "tidyverse", "sf", "geodata", "patchwork"
+# ))
 
 library(tidyverse)
+library(sf)
+library(geodata)
+library(patchwork)
 
 
-# 02. Importación de datos ----
+# 02. Importar datos ----
 
-datos <- read_csv(
-  "datos/consumo_enosa.csv",
-  col_names = FALSE,
-  col_types = cols(.default = col_character())
+datos <- read.delim(
+  "/home/fascue/Descargas/consumo_enosa.csv",
+  header = FALSE,
+  sep = ";",
+  dec = ","
 )
 
 colnames(datos) <- c(
@@ -42,452 +48,261 @@ colnames(datos) <- c(
   "consumo"
 )
 
+View(datos)
 
-# 03. Selección y limpieza de datos ----
+str(datos)
+
+
+# 03. Preparar los datos ----
+
+normalizar <- function(x) {
+  x |>
+    stringi::stri_trans_general("Latin-ASCII") |>
+    str_squish() |>
+    str_to_upper()
+}
 
 energia <- datos |>
   select(
-    periodo,
     departamento,
     provincia,
     distrito,
-    tarifa,
     consumo
   ) |>
   mutate(
-    consumo = as.numeric(consumo),
-    departamento = str_to_upper(str_squish(departamento)),
-    provincia = str_to_upper(str_squish(provincia)),
-    periodo = str_trim(periodo)
-  ) |>
-  filter(
-    is.finite(consumo),
-    consumo >= 0
+    across(
+      c(departamento, provincia, distrito),
+      normalizar
+    ),
+    consumo = as.numeric(consumo)
   )
 
 View(energia)
 
-glimpse(energia)
 
-summary(energia$consumo)
+# 04. Calcular el consumo promedio por distrito ----
 
-
-# 04. Selección del periodo ----
-
-unique(energia$periodo)
-
-periodo_elegido <- sort(
-  unique(na.omit(energia$periodo[energia$periodo != ""]))
-)[1]
-
-energia_mes <- energia |>
-  filter(periodo == periodo_elegido)
-
-View(energia_mes)
-
-
-# 05. Primer histograma ----
-
-ggplot(energia_mes, aes(x = consumo)) +
-  geom_histogram()
-
-
-# 06. Modificar el número de intervalos ----
-
-ggplot(energia_mes, aes(x = consumo)) +
-  geom_histogram(bins = 40)
-
-
-# 07. Modificar colores ----
-
-ggplot(energia_mes, aes(x = consumo)) +
-  geom_histogram(
-    bins = 40,
-    fill = "steelblue",
-    color = "white"
-  )
-
-
-# 08. Incorporar títulos y etiquetas ----
-
-ggplot(energia_mes, aes(x = consumo)) +
-  geom_histogram(
-    bins = 40,
-    fill = "steelblue",
-    color = "white"
-  ) +
-  labs(
-    title = "Distribución del consumo eléctrico",
-    subtitle = periodo_elegido,
-    x = "Consumo eléctrico (kWh)",
-    y = "Frecuencia"
-  )
-
-
-# 09. Modificar el tema del gráfico ----
-
-ggplot(energia_mes, aes(x = consumo)) +
-  geom_histogram(
-    bins = 40,
-    fill = "steelblue",
-    color = "white"
-  ) +
-  labs(
-    title = "Distribución del consumo eléctrico",
-    subtitle = periodo_elegido,
-    x = "Consumo eléctrico (kWh)",
-    y = "Frecuencia"
-  ) +
-  theme_minimal()
-
-
-# 10. Calcular estadísticos descriptivos ----
-
-media <- mean(energia_mes$consumo)
-
-mediana <- median(energia_mes$consumo)
-
-desviacion <- sd(energia_mes$consumo)
-
-media
-mediana
-desviacion
-
-
-# 11. Agregar la media al histograma ----
-
-ggplot(energia_mes, aes(x = consumo)) +
-  geom_histogram(
-    bins = 40,
-    fill = "gray80",
-    color = "white"
-  ) +
-  geom_vline(
-    xintercept = media,
-    color = "red",
-    linewidth = 1
-  ) +
-  theme_minimal()
-
-
-# 12. Agregar la mediana ----
-
-ggplot(energia_mes, aes(x = consumo)) +
-  geom_histogram(
-    bins = 40,
-    fill = "gray80",
-    color = "white"
-  ) +
-  geom_vline(
-    xintercept = media,
-    color = "red",
-    linewidth = 1
-  ) +
-  geom_vline(
-    xintercept = mediana,
-    color = "blue",
-    linewidth = 1
-  ) +
-  theme_minimal()
-
-
-# 13. Generar automáticamente una leyenda ----
-
-ggplot(energia_mes, aes(x = consumo)) +
-  geom_histogram(
-    bins = 40,
-    fill = "gray80",
-    color = "white"
-  ) +
-  geom_vline(
-    aes(xintercept = media, color = "Media"),
-    linewidth = 1
-  ) +
-  geom_vline(
-    aes(xintercept = mediana, color = "Mediana"),
-    linewidth = 1
-  ) +
-  theme_minimal()
-
-
-# 14. Personalizar los colores de la leyenda ----
-
-ggplot(energia_mes, aes(x = consumo)) +
-  geom_histogram(
-    bins = 40,
-    fill = "gray80",
-    color = "white"
-  ) +
-  geom_vline(
-    aes(xintercept = media, color = "Media"),
-    linewidth = 1
-  ) +
-  geom_vline(
-    aes(xintercept = mediana, color = "Mediana"),
-    linewidth = 1
-  ) +
-  scale_color_manual(
-    values = c(
-      "Media" = "#D55E00",
-      "Mediana" = "#0072B2"
-    )
-  ) +
-  labs(
-    color = "Estadísticos",
-    x = "Consumo eléctrico (kWh)",
-    y = "Frecuencia"
-  ) +
-  theme_minimal()
-
-
-# 15. Crear una tabla de estadísticos ----
-
-estadisticos <- tibble(
-  indicador = c("Media", "Mediana"),
-  valor = c(media, mediana)
-)
-
-View(estadisticos)
-
-
-# 16. Utilizar diferentes fuentes de datos ----
-
-ggplot(energia_mes, aes(x = consumo)) +
-  geom_histogram(
-    bins = 40,
-    fill = "gray80",
-    color = "white"
-  ) +
-  geom_vline(
-    data = estadisticos,
-    aes(
-      xintercept = valor,
-      color = indicador,
-      linetype = indicador
-    ),
-    linewidth = 1
-  ) +
-  scale_color_manual(
-    values = c(
-      "Media" = "#D55E00",
-      "Mediana" = "#0072B2"
-    )
-  ) +
-  scale_linetype_manual(
-    values = c(
-      "Media" = "solid",
-      "Mediana" = "dashed"
-    )
-  ) +
-  labs(
-    title = "Distribución del consumo eléctrico",
-    subtitle = "Comparación entre media y mediana",
-    x = "Consumo eléctrico (kWh)",
-    y = "Frecuencia",
-    color = NULL,
-    linetype = NULL
-  ) +
-  theme_minimal() +
-  theme(
-    legend.position = "bottom"
-  )
-
-
-# 17. Explorar consumos de menor magnitud ----
-
-limite <- quantile(energia_mes$consumo, 0.95)
-
-ggplot(energia_mes, aes(x = consumo)) +
-  geom_histogram(
-    bins = 100,
-    fill = "steelblue",
-    color = "white"
-  ) +
-  coord_cartesian(xlim = c(0, limite)) +
-  labs(
-    title = "Distribución del consumo eléctrico",
-    subtitle = "Vista ampliada hasta el percentil 95",
-    x = "Consumo (kWh)",
-    y = "Frecuencia"
-  ) +
-  theme_minimal()
-
-
-# 18. Transformación logarítmica ----
-
-ggplot(energia_mes, aes(x = consumo)) +
-  geom_histogram(
-    bins = 40,
-    fill = "steelblue",
-    color = "white"
-  ) +
-  scale_x_continuous(
-    transform = "log1p"
-  ) +
-  labs(
-    title = "Distribución del consumo eléctrico",
-    subtitle = "Transformación logarítmica log(1 + x)",
-    x = "Consumo eléctrico (kWh)",
-    y = "Frecuencia"
-  ) +
-  theme_minimal()
-
-
-# 19. Comparación entre departamentos ----
-
-ggplot(
-  energia_mes |> filter(!is.na(departamento)),
-  aes(x = consumo, fill = departamento)
-) +
-  geom_histogram(
-    bins = 40,
-    alpha = 0.5,
-    position = "identity"
-  ) +
-  theme_minimal()
-
-
-# 20. Histogramas separados mediante facetas ----
-
-ggplot(
-  energia_mes |> filter(!is.na(departamento)),
-  aes(x = consumo, fill = departamento)
-) +
-  geom_histogram(
-    bins = 40,
-    color = "white"
-  ) +
-  facet_wrap(
-    ~ departamento,
-    scales = "free_y"
-  ) +
-  labs(
-    title = "Distribución del consumo por departamento",
-    x = "Consumo eléctrico (kWh)",
-    y = "Frecuencia"
-  ) +
-  theme_minimal() +
-  theme(
-    legend.position = "none"
-  )
-
-
-# 21. Agrupación de datos por departamento ----
-
-resumen <- energia_mes |>
-  filter(!is.na(departamento), departamento != "") |>
-  group_by(departamento) |>
+consumo_distrital <- energia |>
+  group_by(departamento, provincia, distrito) |>
   summarise(
-    registros = n(),
-    consumo_total = sum(consumo),
-    consumo_promedio = mean(consumo),
-    consumo_mediano = median(consumo),
+    consumo_promedio = mean(consumo, na.rm = TRUE),
     .groups = "drop"
   )
 
-View(resumen)
+View(consumo_distrital)
 
 
-# 22. Gráfico de barras ----
+# 05. Descargar los límites distritales ----
 
-ggplot(
-  resumen,
-  aes(x = departamento, y = consumo_total)
-) +
-  geom_col(fill = "steelblue") +
-  labs(
-    title = "Consumo total por departamento",
-    x = "Departamento",
-    y = "Consumo total registrado (kWh)"
-  ) +
-  theme_minimal()
+peru <- gadm(
+  country = "PER",
+  level = 3,
+  path = tempdir()
+) |>
+  st_as_sf()
 
-
-# 23. Ordenar las barras ----
-
-ggplot(
-  resumen,
-  aes(
-    x = reorder(departamento, consumo_total),
-    y = consumo_total,
-    fill = departamento
+peru <- peru |>
+  select(
+    departamento = NAME_1,
+    provincia = NAME_2,
+    distrito = NAME_3
+  ) |>
+  mutate(
+    across(
+      c(departamento, provincia, distrito),
+      normalizar
+    )
   )
+
+
+# 06. Seleccionar el norte del Perú ----
+
+norte <- peru |>
+  filter(
+    departamento %in% c(
+      "TUMBES",
+      "PIURA"
+    )
+  )
+
+ggplot(norte) +
+  geom_sf(
+    fill = "gray90",
+    color = "gray40",
+    linewidth = 0.1
+  ) +
+  theme_void() +
+  labs(
+    title = "Distritos del norte del Perú"
+  )
+
+
+# 07. Integrar los datos de consumo con el mapa ----
+
+mapa <- norte |>
+  left_join(
+    consumo_distrital,
+    by = c(
+      "departamento",
+      "provincia",
+      "distrito"
+    )
+  )
+
+View(st_drop_geometry(mapa))
+
+# Revisar si existen distritos con datos de consumo.
+
+summary(mapa$consumo_promedio)
+
+stopifnot(any(is.finite(mapa$consumo_promedio)))
+
+
+# 08. Obtener los límites departamentales ----
+
+departamentos <- norte |>
+  st_make_valid() |>
+  group_by(departamento) |>
+  summarise(.groups = "drop")
+
+
+# 09. Definir los intervalos y colores ----
+
+# Se utilizarán nueve intervalos de igual amplitud.
+
+intervalos <- seq(
+  from = min(mapa$consumo_promedio, na.rm = TRUE),
+  to = max(mapa$consumo_promedio, na.rm = TRUE),
+  length.out = 10
+)
+
+# Evitar intervalos idénticos si todos los valores son iguales.
+
+if (length(unique(intervalos)) == 1) {
+  intervalos <- seq(
+    intervalos[1] - 0.5,
+    intervalos[1] + 0.5,
+    length.out = 10
+  )
+}
+
+colores <- RColorBrewer::brewer.pal(
+  9,
+  "YlGnBu"
+)
+
+intervalos
+
+colores
+
+
+# 10. Mapa coroplético con leyenda convencional ----
+
+mapa_base <- ggplot() +
+  geom_sf(
+    data = mapa,
+    aes(fill = consumo_promedio),
+    color = NA
+  ) +
+  geom_sf(
+    data = departamentos,
+    fill = NA,
+    color = "white",
+    linewidth = 0.4
+  ) +
+  scale_fill_stepsn(
+    colours = colores,
+    breaks = intervalos,
+    limits = range(intervalos),
+    na.value = "gray90"
+  ) +
+  guides(
+    fill = guide_colorsteps(
+      title.position = "top",
+      barwidth = 15,
+      barheight = 0.5
+    )
+  ) +
+  labs(
+    title = "Consumo eléctrico del norte del Perú",
+    subtitle = "Consumo promedio por distrito",
+    fill = "Consumo (kWh)",
+    caption = "Fuente: ENOSA | Límites: GADM"
+  ) +
+  theme_void() +
+  theme(
+    legend.position = "bottom",
+    plot.title = element_text(
+      size = 16,
+      face = "bold"
+    )
+  )
+
+mapa_base
+
+
+# 11. Construir el histograma como leyenda ----
+
+# Cada observación representa un distrito.
+
+histograma <- ggplot(
+  st_drop_geometry(mapa),
+  aes(x = consumo_promedio)
 ) +
-  geom_col() +
-  coord_flip() +
+  geom_histogram(
+    aes(fill = after_stat(x)),
+    breaks = intervalos,
+    color = "white",
+    linewidth = 0.3,
+    na.rm = TRUE
+  ) +
+  scale_fill_stepsn(
+    colours = colores,
+    breaks = intervalos,
+    limits = range(intervalos),
+    guide = "none"
+  ) +
+  scale_x_continuous(
+    breaks = intervalos[c(1, 4, 7, 10)],
+    labels = scales::label_number(accuracy = 0.1),
+    expand = expansion(mult = 0)
+  ) +
   scale_y_continuous(
-    labels = scales::label_number()
+    expand = expansion(mult = c(0, 0.1))
   ) +
   labs(
-    title = "Consumo total por departamento",
-    x = NULL,
-    y = "Consumo total registrado (kWh)"
+    x = "Consumo promedio (kWh)",
+    y = "Distritos"
   ) +
-  theme_minimal() +
+  theme_minimal(base_size = 9) +
   theme(
-    legend.position = "none"
+    panel.grid = element_blank(),
+    axis.line = element_line(
+      color = "gray40",
+      linewidth = 0.3
+    ),
+    plot.background = element_rect(
+      fill = "white",
+      color = NA
+    )
   )
 
+histograma
 
-# 24. Diagramas de caja ----
 
-ggplot(
-  energia_mes |> filter(!is.na(departamento)),
-  aes(
-    x = departamento,
-    y = consumo,
-    fill = departamento
-  )
+# 12. Mapa final con histograma como leyenda ----
+
+mapa_final <- (
+  mapa_base +
+    theme(legend.position = "none")
 ) +
-  geom_boxplot(
-    outlier.alpha = 0.2
-  ) +
-  labs(
-    title = "Variabilidad del consumo eléctrico",
-    x = "Departamento",
-    y = "Consumo eléctrico (kWh)"
-  ) +
-  theme_minimal() +
-  theme(
-    legend.position = "none"
+  inset_element(
+    histograma,
+    left = 0.58,
+    bottom = 0.02,
+    right = 0.99,
+    top = 0.30
   )
 
+mapa_final
 
-# 25. Comparación entre provincias ----
-
-ggplot(
-  energia_mes |> filter(!is.na(provincia)),
-  aes(
-    x = reorder(provincia, consumo, FUN = median),
-    y = consumo,
-    fill = departamento
-  )
-) +
-  geom_boxplot(outlier.alpha = 0.2) +
-  coord_flip() +
-  labs(
-    title = "Consumo eléctrico por provincia",
-    x = "Provincia",
-    y = "Consumo eléctrico (kWh)",
-    fill = "Departamento"
-  ) +
-  theme_minimal()
-
-
-# 26. Gráfico de densidad ----
-
-ggplot(
-  energia_mes |> filter(!is.na(departamento)),
-  aes(
-    x = consumo,
-    fill = departamento,
-    color = departamento
-  )
-) +
-  geom_density(alpha = 0.3) +
-  labs(
-    title = "Densidad del consumo eléctrico",
-    x = "Consumo eléctrico (kWh)",
-    y = "Densidad"
-  ) +
-  theme_minimal()
